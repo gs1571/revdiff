@@ -9,7 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
 	"github.com/umputun/revdiff/app/diff"
 )
 
@@ -39,6 +38,11 @@ func TestReviewInfoFromOptions(t *testing.T) {
 
 	t.Run("staged is preserved for git", func(t *testing.T) {
 		info := reviewInfoFromOptions(options{Staged: true}, reviewInfoInputs{workDir: "/repo", vcsType: diff.VCSGit})
+		assert.True(t, info.Staged)
+	})
+
+	t.Run("staged is preserved for an external VCS", func(t *testing.T) {
+		info := reviewInfoFromOptions(options{Staged: true}, reviewInfoInputs{workDir: "/repo", vcsType: diff.VCSExternal})
 		assert.True(t, info.Staged)
 	})
 

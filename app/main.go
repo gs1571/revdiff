@@ -11,7 +11,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jessevdk/go-flags"
 	"github.com/muesli/termenv"
-
 	"github.com/umputun/revdiff/app/annotation"
 	"github.com/umputun/revdiff/app/diff"
 	"github.com/umputun/revdiff/app/fsutil"
@@ -54,6 +53,14 @@ func main() {
 		os.Exit(0)
 	}
 
+	if opts.PrintReviewTarget {
+		if err := printExternalReviewTarget(opts, os.Stdout); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+
 	if opts.DumpKeys {
 		km := keymap.LoadOrDefault(resolveFlagPath(os.Args[1:], "keys", "REVDIFF_KEYS", defaultKeysPath))
 		if err := km.Dump(os.Stdout); err != nil {
@@ -92,6 +99,25 @@ func main() {
 	if code != 0 {
 		os.Exit(code)
 	}
+}
+
+func printExternalReviewTarget(opts options, w io.Writer) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("get working directory: %w", err)
+	}
+	a, err := diff.NewExternalAdapter(opts.VCSAdapter, cwd)
+	if err != nil {
+		return err
+	}
+	target, err := a.DetectRef()
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(w, "branch: %s\nmain_branch: %s\nis_main: %t\nhas_uncommitted: %t\nhas_staged_only: %t\nsuggested_ref: %s\nuse_staged: %t\nneeds_ask: %t\n",
+		target.Branch, target.MainBranch, target.IsMain, target.HasUncommitted, target.HasStagedOnly,
+		target.SuggestedRef, target.UseStaged, target.NeedsAsk)
+	return err
 }
 
 func run(opts options) (int, error) {

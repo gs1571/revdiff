@@ -20,6 +20,10 @@
 
 set -euo pipefail
 
+if [ -n "${REVDIFF_VCS_ADAPTER:-}" ]; then
+    exec revdiff --print-review-target
+fi
+
 # field defaults — each detect_<vcs> may overwrite these
 branch="unknown"
 main_branch=""

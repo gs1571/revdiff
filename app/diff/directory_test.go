@@ -42,6 +42,22 @@ func TestDirectoryReader_ChangedFiles_sorted(t *testing.T) {
 	assert.Equal(t, []FileEntry{{Path: "a.go"}, {Path: "m.go"}, {Path: "z.go"}}, files)
 }
 
+func TestDirectoryReaderWithFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "b.go", "package b\n")
+	writeFile(t, dir, "a.go", "package a\n")
+	dr := NewDirectoryReaderWithFiles(dir, "test listing", func() ([]string, error) {
+		return []string{"b.go", "missing.go", "a.go"}, nil
+	})
+	files, err := dr.ChangedFiles("ignored", true)
+	require.NoError(t, err)
+	assert.Equal(t, []FileEntry{{Path: "a.go"}, {Path: "b.go"}}, files)
+	lines, err := dr.FileDiff(FileDiffRequest{Path: "a.go"})
+	require.NoError(t, err)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "package a", lines[0].Content)
+}
+
 func TestDirectoryReader_ChangedFiles_emptyRepo(t *testing.T) {
 	dir := setupTestRepo(t)
 

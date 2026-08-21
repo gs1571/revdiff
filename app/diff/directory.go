@@ -55,6 +55,21 @@ func NewJjDirectoryReader(workDir string) *DirectoryReader {
 	return dr
 }
 
+// NewDirectoryReaderWithFiles creates a context-only reader with a caller-provided
+// tracked-file listing. It is used by external VCS adapters without coupling this
+// package to any adapter-specific command.
+func NewDirectoryReaderWithFiles(workDir, source string, listFiles func() ([]string, error)) *DirectoryReader {
+	dr := &DirectoryReader{workDir: workDir, listSource: source, splitSep: '\x00'}
+	dr.listFiles = func() ([]byte, error) {
+		files, err := listFiles()
+		if err != nil {
+			return nil, err
+		}
+		return []byte(strings.Join(files, "\x00") + "\x00"), nil
+	}
+	return dr
+}
+
 // ChangedFiles returns all tracked files as sorted relative paths.
 // ref and staged parameters are ignored since all tracked files are returned.
 func (dr *DirectoryReader) ChangedFiles(_ string, _ bool) ([]FileEntry, error) {

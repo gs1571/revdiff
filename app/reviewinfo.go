@@ -36,7 +36,7 @@ type reviewInfoInputs struct {
 // ModelConfig and bypass this constructor entirely (nil = subsystem off).
 func reviewInfoFromOptions(opts options, in reviewInfoInputs) *ui.ReviewInfoConfig {
 	ref := opts.ref()
-	effectiveStaged := opts.Staged && in.vcsType == diff.VCSGit
+	effectiveStaged := opts.Staged && (in.vcsType == diff.VCSGit || in.vcsType == diff.VCSExternal)
 	vcs := string(in.vcsType)
 	if opts.Stdin {
 		vcs = "stdin"

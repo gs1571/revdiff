@@ -18,6 +18,7 @@ Built for a specific use case: reviewing code changes, plans, and documents with
 - Rename-aware diffs (git): a renamed file shows its origin in the diff-pane header as `old → new` and renders only the real line changes instead of a full delete-and-add
 - Mercurial support: auto-detects hg repos, translates git-style refs (HEAD, HEAD~N) to Mercurial revsets
 - Jujutsu support: auto-detects jj repos (including colocated git+jj), translates git-style refs to jj revsets (`HEAD` → `@-`, `HEAD~N` → `@` plus N+1 dashes); `--all-files` supported
+- External VCS adapters: connect repository-specific version control through a strict, versioned JSON process protocol
 - Blame gutter: shows author name and commit age per line, toggle with `B`
 - Annotate any line in the diff (added, removed, or context) plus file-level notes
 - Single-file auto-detection: when a diff contains exactly one file, hides the tree pane and gives full terminal width to the diff view
@@ -42,7 +43,7 @@ Built for a specific use case: reviewing code changes, plans, and documents with
 
 ## Requirements
 
-- `git`, `hg`, or `jj` (used to generate diffs; optional when using `--only` or `--stdin`)
+- `git`, `hg`, `jj`, or an [external VCS adapter](docs/external-vcs-adapters.md) (optional when using `--only` or `--stdin`)
 
 ## Installation
 

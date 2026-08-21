@@ -48,6 +48,32 @@ func TestParseArgs_Defaults(t *testing.T) {
 	assert.Empty(t, opts.Refs.Against)
 	assert.Equal(t, "revdiff", opts.AutoThemeDark)
 	assert.Equal(t, "catppuccin-latte", opts.AutoThemeLight)
+	assert.Empty(t, opts.VCSAdapter)
+	assert.False(t, opts.PrintReviewTarget)
+}
+
+func TestParseArgs_VCSAdapterPrecedence(t *testing.T) {
+	cfgPath := filepath.Join(t.TempDir(), "config")
+	require.NoError(t, os.WriteFile(cfgPath, []byte("[Application Options]\nvcs-adapter = from-config\n"), 0o600))
+
+	opts, err := parseArgs([]string{"--config", cfgPath})
+	require.NoError(t, err)
+	assert.Equal(t, "from-config", opts.VCSAdapter)
+
+	t.Setenv("REVDIFF_VCS_ADAPTER", "from-env")
+	opts, err = parseArgs([]string{"--config", cfgPath})
+	require.NoError(t, err)
+	assert.Equal(t, "from-env", opts.VCSAdapter)
+
+	opts, err = parseArgs([]string{"--config", cfgPath, "--vcs-adapter", "from-cli"})
+	require.NoError(t, err)
+	assert.Equal(t, "from-cli", opts.VCSAdapter)
+}
+
+func TestParseArgs_PrintReviewTargetRequiresAdapter(t *testing.T) {
+	_, err := parseArgs(append(noConfigArgs(t), "--print-review-target"))
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "requires --vcs-adapter")
 }
 
 func TestParseArgs_NoConfirmDiscard(t *testing.T) {

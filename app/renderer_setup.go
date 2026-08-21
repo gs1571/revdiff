@@ -26,6 +26,9 @@ func setupVCSRenderer(opts options) (vcsSetup, error) {
 	if cwdErr != nil {
 		cwd = "."
 	}
+	if opts.VCSAdapter != "" {
+		return setupExternalRenderer(opts, cwd)
+	}
 	vcsType, vcsRoot := diff.DetectVCS(cwd)
 
 	switch vcsType {
@@ -63,6 +66,39 @@ func setupVCSRenderer(opts options) (vcsSetup, error) {
 		}
 		return vcsSetup{renderer: r, workDir: workDir}, nil
 	}
+}
+
+func setupExternalRenderer(opts options, cwd string) (vcsSetup, error) {
+	a, err := diff.NewExternalAdapter(opts.VCSAdapter, cwd)
+	if err != nil {
+		return vcsSetup{}, err
+	}
+	root := a.RepositoryRoot()
+	var renderer ui.Renderer = a
+	switch {
+	case opts.AllFiles:
+		if !a.Supports(diff.ExternalOpTracked) {
+			return vcsSetup{}, errors.New("--all-files requires external VCS operation \"tracked_files\"")
+		}
+		renderer = diff.NewDirectoryReaderWithFiles(root, "external VCS tracked_files", a.TrackedFiles)
+	case len(opts.Only) > 0:
+		renderer = diff.NewFallbackRenderer(a, opts.Only, root)
+	}
+	setup := vcsSetup{
+		renderer: wrapFilters(renderer, opts),
+		vcsType:  diff.VCSExternal,
+		workDir:  root,
+	}
+	if a.Supports(diff.ExternalOpBlame) {
+		setup.blamer = a
+	}
+	if a.Supports(diff.ExternalOpUntracked) {
+		setup.untrackedFn = a.UntrackedFiles
+	}
+	if a.Supports(diff.ExternalOpCommitLog) {
+		setup.commitLogger = a
+	}
+	return setup, nil
 }
 
 // makeGitRenderer selects the appropriate git renderer based on flags.

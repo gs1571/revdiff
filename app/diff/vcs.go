@@ -9,10 +9,11 @@ import (
 type VCSType string
 
 const (
-	VCSGit  VCSType = "git"
-	VCSHg   VCSType = "hg"
-	VCSJJ   VCSType = "jj"
-	VCSNone VCSType = ""
+	VCSGit      VCSType = "git"
+	VCSHg       VCSType = "hg"
+	VCSJJ       VCSType = "jj"
+	VCSExternal VCSType = "external"
+	VCSNone     VCSType = ""
 )
 
 // DetectVCS walks up from startDir looking for .jj, .git, or .hg directories.

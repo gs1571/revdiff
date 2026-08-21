@@ -42,7 +42,9 @@ type options struct {
 	ExitCodeOnAnnotations bool     `long:"exit-code-on-annotations" ini-name:"exit-code-on-annotations" env:"REVDIFF_EXIT_CODE_ON_ANNOTATIONS" description:"exit 10 when annotations are produced"`
 	VimMotion             bool     `long:"vim-motion" ini-name:"vim-motion" env:"REVDIFF_VIM_MOTION" description:"enable vim-style motion preset (counts, gg, G, zz/zt/zb, ZZ/ZQ)"`
 	ChromaStyle           string   `long:"chroma-style" ini-name:"chroma-style" env:"REVDIFF_CHROMA_STYLE" default:"catppuccin-macchiato" description:"chroma style for syntax highlighting"`
-	AllFiles              bool     `long:"all-files" short:"A" no-ini:"true" description:"browse all tracked files, not just diffs (git and jj only)"`
+	AllFiles              bool     `long:"all-files" short:"A" no-ini:"true" description:"browse all tracked files, not just diffs"`
+	VCSAdapter            string   `long:"vcs-adapter" ini-name:"vcs-adapter" env:"REVDIFF_VCS_ADAPTER" description:"external VCS adapter executable (disables built-in VCS detection)"`
+	PrintReviewTarget     bool     `long:"print-review-target" no-ini:"true" description:"print review-target fields supplied by the external VCS adapter and exit"`
 	CompareOld            string   `long:"compare-old" no-ini:"true" description:"compare mode: old file path (use with --compare-new)"`
 	CompareNew            string   `long:"compare-new" no-ini:"true" description:"compare mode: new file path (use with --compare-old)"`
 	Stdin                 bool     `long:"stdin" no-ini:"true" description:"review stdin as a scratch buffer"`
@@ -136,10 +138,12 @@ func parseArgs(args []string) (options, error) {
 	// load config file before parsing CLI args (CLI overrides config)
 	iniParser := flags.NewIniParser(p)
 	loadConfigFile(iniParser, configPath)
+	configVCSAdapter := opts.VCSAdapter
 
 	if _, err := p.ParseArgs(args); err != nil {
 		return options{}, fmt.Errorf("parse args: %w", err)
 	}
+	opts.VCSAdapter = resolveOptionValue(args, "vcs-adapter", "REVDIFF_VCS_ADAPTER", configVCSAdapter)
 
 	if opts.Staged && (opts.Refs.Against != "" || strings.Contains(opts.Refs.Base, "..")) {
 		return options{}, errors.New("--staged cannot be used with two-ref diff")
@@ -155,6 +159,10 @@ func parseArgs(args []string) (options, error) {
 		if len(opts.Only) > 0 {
 			return options{}, errors.New("--all-files cannot be used with --only")
 		}
+	}
+
+	if opts.PrintReviewTarget && opts.VCSAdapter == "" {
+		return options{}, errors.New("--print-review-target requires --vcs-adapter")
 	}
 
 	if len(opts.Include) > 0 && len(opts.Only) > 0 {
@@ -195,7 +203,9 @@ func dumpConfig(args []string, w io.Writer) {
 	iniParser := flags.NewIniParser(p)
 	configPath := resolveFlagPath(args, "config", "REVDIFF_CONFIG", defaultConfigPath)
 	loadConfigFile(iniParser, configPath)
+	configVCSAdapter := opts.VCSAdapter
 	_, _ = p.ParseArgs(args)
+	opts.VCSAdapter = resolveOptionValue(args, "vcs-adapter", "REVDIFF_VCS_ADAPTER", configVCSAdapter)
 	iniParser.Write(w, flags.IniIncludeDefaults|flags.IniCommentDefaults|flags.IniIncludeComments)
 }
 
@@ -219,6 +229,10 @@ func loadConfigFile(iniParser *flags.IniParser, configPath string) {
 // resolveFlagPath determines a file path from CLI args, env var, or default location.
 // it checks args for --flag value and --flag=value forms, falls back to envVar, then defaultFn.
 func resolveFlagPath(args []string, flag, envVar string, defaultFn func() string) string {
+	return resolveOptionValue(args, flag, envVar, defaultFn())
+}
+
+func resolveOptionValue(args []string, flag, envVar, fallback string) string {
 	longFlag := "--" + flag
 	for i, arg := range args {
 		if arg == longFlag && i+1 < len(args) {
@@ -231,7 +245,7 @@ func resolveFlagPath(args []string, flag, envVar string, defaultFn func() string
 	if p := os.Getenv(envVar); p != "" {
 		return p
 	}
-	return defaultFn()
+	return fallback
 }
 
 // defaultConfigPath returns ~/.config/revdiff/config.
